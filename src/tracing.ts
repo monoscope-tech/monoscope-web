@@ -81,6 +81,15 @@ export function newId(): string {
   return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
 }
 
+// Default allow-list for outbound trace-header propagation: the current origin only.
+// The origin is escaped and a path boundary (`/` or end) is required after it, so a
+// look-alike host such as `https://app.com.evil.net` cannot match `https://app.com`
+// and receive the `traceparent`/`baggage` headers (which carry session.id / tab.id).
+export function sameOriginHeaderUrls(origin: string): RegExp[] {
+  const escaped = origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [new RegExp(`^${escaped}(?:/|$)`)];
+}
+
 export class OpenTelemetryManager {
   private config: MonoscopeConfig;
   private sessionId: string;
@@ -400,8 +409,8 @@ export class OpenTelemetryManager {
     // span subsequently created inherits it as parent via the getTracer wrap.
     this.startPageview();
 
-    // Default to same-origin only to avoid leaking trace context to third parties
-    const headerUrls = this.config.propagateTraceHeaderCorsUrls || [new RegExp(`^${location.origin}`)];
+    // Default to same-origin only to avoid leaking trace context to third parties.
+    const headerUrls = this.config.propagateTraceHeaderCorsUrls || sameOriginHeaderUrls(location.origin);
     const ignoreUrls = [
       /^https?:\/\/(?:[^\/]+\.)?apitoolkit\.io\//,
       /^https?:\/\/(?:[^\/]+\.)?monoscope\.tech\//,
