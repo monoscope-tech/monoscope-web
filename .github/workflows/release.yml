@@ -8,11 +8,20 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Protected environment: configure required reviewers and bind the npm trusted publisher to it.
+    environment: npm-release
     permissions:
       contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify tag is on main and matches package.json version
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          [ "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')" ] || { echo "::error::$GITHUB_REF_NAME does not match package.json version"; exit 1; }
       - uses: pnpm/action-setup@v4
         with:
           version: 9
