@@ -140,8 +140,8 @@ export class MonoscopeReplay {
     }
   }
 
-  async save(forceSynchronous: boolean = false) {
-    if (this.isSaving && !forceSynchronous) return;
+  async save(evenIfSaving: boolean = false) {
+    if (this.isSaving && !evenIfSaving) return;
     if (this.events.length === 0) return;
 
     this.trimEvents();
@@ -166,42 +166,28 @@ export class MonoscopeReplay {
     const headers: Record<string, string> = { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` };
 
     try {
-      if (forceSynchronous && typeof navigator !== "undefined" && navigator.sendBeacon) {
-        const blob = new Blob([JSON.stringify(payload)], {
-          type: "application/json",
-        });
-        const sent = navigator.sendBeacon(baseUrl, blob);
-        if (!sent) {
-          fetch(baseUrl, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(payload),
-            keepalive: true,
-          }).catch(() => {});
-        }
-      } else {
-        const body = JSON.stringify(payload);
-        const response = await fetch(baseUrl, {
-          method: "POST",
-          headers,
-          body,
-          keepalive: body.length < 63000,
-        });
+      // keepalive outlives the page, up to 64 KB. sendBeacon would too, but cannot send the API key.
+      const body = JSON.stringify(payload);
+      const response = await fetch(baseUrl, {
+        method: "POST",
+        headers,
+        body,
+        keepalive: body.length < 63000,
+      });
 
-        if (!response.ok) {
-          const status = response.status;
-          if (status === 401 || status === 403) {
-            console.warn("[Monoscope] Replay upload authentication failed. Your apiKey may be invalid.");
-          } else {
-            console.warn(`[Monoscope] Replay upload failed (${status}). Check your apiKey and network.`);
-          }
-          throw new Error(`Failed to save replay events: ${status} ${response.statusText}`);
+      if (!response.ok) {
+        const status = response.status;
+        if (status === 401 || status === 403) {
+          console.warn("[Monoscope] Replay upload authentication failed. Your apiKey may be invalid.");
+        } else {
+          console.warn(`[Monoscope] Replay upload failed (${status}). Check your apiKey and network.`);
         }
-        if (this.config.debug) {
-          console.log(
-            `Successfully saved ${eventsToSend.length} replay events`,
-          );
-        }
+        throw new Error(`Failed to save replay events: ${status} ${response.statusText}`);
+      }
+      if (this.config.debug) {
+        console.log(
+          `Successfully saved ${eventsToSend.length} replay events`,
+        );
       }
     } catch (error) {
       console.warn("Monoscope: failed to save replay events:", error);
