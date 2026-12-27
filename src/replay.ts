@@ -95,7 +95,9 @@ export class MonoscopeReplay {
         },
         maskTextClass: "rr-mask",
 
-        checkoutEveryNms: 15 * 1000,
+        // A full copy re-serializes the page and its stylesheets (2MB on a large app), so not often.
+        // The player seeks from the last one: two busy minutes replay in about 100ms.
+        checkoutEveryNms: 120 * 1000,
         sampling: {
           mouseInteraction: {
             MouseUp: false,
